@@ -1,0 +1,36 @@
+# Local AI Dashboard — edit paths/ports here, never in app.py
+# `group: "tts"` = exclusive group: starting one member stops the others (VRAM guard).
+# Paths below are EXAMPLES for a Windows host — replace them with your own layout.
+# (This dashboard is Windows-only: it uses `netstat`/`taskkill`. See README.)
+dashboard:
+  host: "127.0.0.1"
+  port: 8888
+  poll_seconds: 5
+services:
+  - id: "llama"
+    name: "llama.cpp server (example)"
+    cwd: "C:/tools/example-llm"
+    start: ["py", "-3", "C:/tools/example-llm/serve.py", "1"]
+    stop_native: ["py", "-3", "C:/tools/example-llm/serve.py", "stop"]
+    health_urls:
+      - "http://127.0.0.1:8001/health"
+    web_url: "http://127.0.0.1:8001"
+    log: "logs/llama.log"
+  - id: "tts-a"
+    name: "TTS server A (example)"
+    group: "tts"
+    cwd: "C:/tools/example-tts-a"
+    start: ["C:/tools/example-tts-a/.venv/Scripts/python.exe", "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8002"]
+    health_urls:
+      - "http://127.0.0.1:8002/health"
+    web_url: "http://127.0.0.1:8002/"
+    log: "logs/tts-a.log"
+  - id: "tts-b"
+    name: "TTS server B (example)"
+    group: "tts"
+    cwd: "C:/tools/example-tts-b"
+    start: ["C:/tools/example-tts-b/.venv/Scripts/python.exe", "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8003"]
+    health_urls:
+      - "http://127.0.0.1:8003/health"
+    web_url: "http://127.0.0.1:8003/"
+    log: "logs/tts-b.log"
