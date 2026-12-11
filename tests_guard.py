@@ -64,4 +64,17 @@ with state({"tts-b"}), mock.patch.object(manager, "start_service", return_value=
 # 6. status carries the group + unknown id still 404
 print("6 status:", {s["id"]: s["group"] for s in c.get("/api/status").get_json()["services"]})
 assert c.post("/api/nope/start").status_code == 404
+
+# 7. SSE snapshot (?once=1) emits one well-formed event frame
+with mock.patch.object(
+    manager, "check_all", return_value={"llama": True, "tts-a": False, "tts-b": True}
+):
+    r = c.get("/api/events?once=1")
+    assert r.status_code == 200
+    assert "text/event-stream" in r.content_type
+    body = r.get_data(as_text=True)
+    assert body.startswith("retry: 3000\n\n")
+    assert '"id": "llama"' in body or '"id":"llama"' in body
+    assert '"running": true' in body or '"running":true' in body
+print("7 sse-once: 200, one frame")
 print("ALL GUARD TESTS PASSED")

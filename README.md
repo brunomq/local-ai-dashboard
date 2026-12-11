@@ -1,5 +1,7 @@
 # Local AI Dashboard
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Last commit](https://img.shields.io/github/last-commit/brunomq/local-ai-dashboard)](https://github.com/brunomq/local-ai-dashboard/commits/master) ![Windows](https://img.shields.io/badge/platform-Windows-blue)
+
 > **Windows host required.** The manager probes ports with `netstat -ano` and
 > stops processes with `taskkill /F /T`, so the dashboard only runs on Windows.
 > Service entries below use example `C:/tools/...` paths — adjust them to your
@@ -22,6 +24,10 @@ start a VRAM-hungry service while a sibling is still holding the GPU.
   starting one stops the others first, and refuses if a sibling won't stop (HTTP 409)
 - Filter chips (All / Running / Stopped), text search, keyboard shortcuts (`R`, `/`)
 - Offline detection with automatic retry banner
+- **Live push updates:** status travels over Server-Sent Events
+  (`GET /api/events`, one frame per change + heartbeat), with the old
+  polling loop kept as an automatic fallback
+- Installable on phones/desktops as a PWA (`manifest.webmanifest` + icons)
 - No build step, no external assets — Flask + vanilla JS/CSS
 
 ## Quick start (Windows)
@@ -77,6 +83,7 @@ paths — run `python tests_guard.py`.
 |--------|------|---------|
 | GET | `/` | Dashboard UI |
 | GET | `/api/status` | JSON status of every configured service |
+| GET | `/api/events` | SSE stream of status snapshots (`?once=1` = single frame) |
 | POST | `/api/<id>/start` | Start one service (guard applies for groups) |
 | POST | `/api/<id>/stop` | Stop one service |
 | GET | `/open/<id>` | Redirect to the service's web UI |

@@ -60,6 +60,7 @@
   };
 
   let inFlight = false;
+  let streamLive = false;
   let toastTimer = 0;
 
   /* ---------- helpers ---------------------------------------------------- */
@@ -485,16 +486,7 @@
       const data = await res.json();
       if (!Array.isArray(data.services)) throw new Error("Malformed response");
 
-      const wasOffline = !state.online;
-      setOnline(true);
-      announceChanges(data.services);
-      ingest(data.services);
-
-      state.lastChecked = Date.now();
-      updateLive();
-      updateSummary();
-
-      if (wasOffline) showToast("ok", "Dashboard", "back online.");
+      applyStatus(data.services);
     } catch {
       setOnline(false);
     } finally {
@@ -505,6 +497,50 @@
         els.refresh.disabled = false;
       }
     }
+  }
+
+  /* ---------- live updates: SSE stream with polling fallback ------------- */
+
+  function applyStatus(services) {
+    const wasOffline = !state.online;
+    setOnline(true);
+    announceChanges(services);
+    ingest(services);
+
+    state.lastChecked = Date.now();
+    updateLive();
+    updateSummary();
+
+    if (wasOffline) showToast("ok", "Dashboard", "back online.");
+  }
+
+  function connectStream() {
+    // No EventSource (very old browser)? Interval polling below covers it.
+    if (!("EventSource" in window)) return;
+    let source;
+    try {
+      source = new EventSource("/api/events");
+    } catch {
+      return;
+    }
+    source.onopen = () => {
+      streamLive = true;
+    };
+    source.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (!Array.isArray(data.services)) throw new Error("Malformed event");
+        applyStatus(data.services);
+      } catch {
+        /* ignore malformed frames — polling covers any gaps */
+      }
+    };
+    source.onerror = () => {
+      source.close();
+      streamLive = false;
+      setOnline(false);
+      load();
+    };
   }
 
   /* ---------- skeleton --------------------------------------------------- */
@@ -607,8 +643,11 @@
   wire();
   showSkeleton();
   load();
+  connectStream();
   window.setInterval(() => {
-    if (!document.hidden) load();
+    // Fallback only: while the SSE stream is live, updates arrive push-style
+    // and polling stays quiet.
+    if (!document.hidden && !streamLive) load();
   }, POLL_SECONDS * 1000);
   window.setInterval(updateLive, 1000);
 })();
