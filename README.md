@@ -1,6 +1,6 @@
 # Local AI Dashboard
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Last commit](https://img.shields.io/github/last-commit/brunomq/local-ai-dashboard)](https://github.com/brunomq/local-ai-dashboard/commits/master) ![Windows](https://img.shields.io/badge/platform-Windows-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Last commit](https://img.shields.io/github/last-commit/brunomq/local-ai-dashboard)](https://github.com/brunomq/local-ai-dashboard/commits/master) [![CI](https://github.com/brunomq/local-ai-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/brunomq/local-ai-dashboard/actions/workflows/ci.yml) ![Windows](https://img.shields.io/badge/platform-Windows-blue)
 
 > **Windows host required.** The manager probes ports with `netstat -ano` and
 > stops processes with `taskkill /F /T`, so the dashboard only runs on Windows.
@@ -22,6 +22,8 @@ start a VRAM-hungry service while a sibling is still holding the GPU.
 running (green), `tts-b` stopped (red). The two TTS services share a `group:
 "tts"` guard — starting one stops the other.*
 
+Known limits and reasoning: [`docs/trade-offs.md`](docs/trade-offs.md).
+
 ## Features
 
 - Live status per service (green = HTTP health check responded)
@@ -35,6 +37,22 @@ running (green), `tts-b` stopped (red). The two TTS services share a `group:
   polling loop kept as an automatic fallback
 - Installable on phones/desktops as a PWA (`manifest.webmanifest` + icons)
 - No build step, no external assets — Flask + vanilla JS/CSS
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser — vanilla JS, no build step"]
+        UI["Status cards · filters · toasts"]
+    end
+    UI <-->|"GET /api/status (fallback)"| A["Flask app (threaded)"]
+    UI <-->|"SSE /api/events"| A
+    UI -->|"POST /api/:id/start · /stop"| A
+    A --> M["manager.py"]
+    M -->|"TCP port probe"| SVC["Local AI services<br/>llama :8001 · TTS A :8002 · TTS B :8003"]
+    M -->|"subprocess start / netstat + taskkill"| SVC
+    M -.->|"group guard: same `group` = mutually exclusive"| SVC
+```
 
 ## Quick start (Windows)
 

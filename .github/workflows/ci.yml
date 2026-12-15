@@ -1,0 +1,23 @@
+# CI: guard-logic tests on every push/PR to master.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  guard-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Validate YAML
+        run: python -c "import yaml, pathlib; [list(yaml.safe_load_all(p.read_text(encoding='utf-8'))) for p in pathlib.Path('.').rglob('*.yaml')]; print('yaml ok')"
+      - name: Guard tests (exclusive-group start policy, mocked services)
+        run: python tests_guard.py
