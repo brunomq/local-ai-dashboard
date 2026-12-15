@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" font-family="Arial, sans-serif" role="img">
+<title>Commands and live status</title>
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#9cb6ce"/></marker></defs>
+<rect x="1" y="1" width="798" height="398" rx="12" fill="#0c1625" stroke="#30435a"/>
+<text x="26" y="37" text-anchor="start" font-size="23" fill="#f3f8ff" font-weight="700">Commands and live status</text>
+<text x="774" y="36" text-anchor="end" font-size="14" fill="#62deca" font-weight="700">LOCAL AI   /   WINDOWS</text>
+<g>
+<rect x="24" y="66" width="204" height="70" rx="12" fill="#162d49" stroke="#94bfff"/>
+<text x="126.0" y="94" text-anchor="middle" font-size="19" fill="#94bfff" font-weight="700">Browser</text>
+<text x="126.0" y="118" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">Polling fallback</text>
+</g>
+<g>
+<rect x="572" y="66" width="204" height="70" rx="12" fill="#103337" stroke="#62deca"/>
+<text x="674.0" y="94" text-anchor="middle" font-size="19" fill="#62deca" font-weight="700">Flask API</text>
+<text x="674.0" y="118" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">Threaded server</text>
+</g>
+<path d="M228 86H571" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M572 119H229" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<text x="400" y="78" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">POST  /  start or stop</text>
+<text x="400" y="111" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">SSE  /  status events</text>
+<path d="M674 136V183" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<g>
+<rect x="24" y="184" width="752" height="70" rx="12" fill="#162d49" stroke="#94bfff"/>
+<text x="400.0" y="212" text-anchor="middle" font-size="19" fill="#94bfff" font-weight="700">Process manager</text>
+<text x="400.0" y="236" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">Probe TCP ports, stop group siblings, then start the requested service</text>
+</g>
+<path d="M400 254v20M136 274H664" stroke="#9cb6ce" fill="none" stroke-width="2"/>
+<path d="M136 274v19" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M400 274v19" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M664 274v19" stroke="#9cb6ce" fill="none" stroke-width="2" marker-end="url(#tip)"/>
+<g>
+<rect x="24" y="294" width="224" height="70" rx="12" fill="#292640" stroke="#c2adff"/>
+<text x="136.0" y="322" text-anchor="middle" font-size="19" fill="#c2adff" font-weight="700">llama.cpp</text>
+<text x="136.0" y="346" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">:8001</text>
+</g>
+<g>
+<rect x="288" y="294" width="224" height="70" rx="12" fill="#342b24" stroke="#ffca80"/>
+<text x="400.0" y="322" text-anchor="middle" font-size="19" fill="#ffca80" font-weight="700">TTS A</text>
+<text x="400.0" y="346" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">:8002</text>
+</g>
+<g>
+<rect x="552" y="294" width="224" height="70" rx="12" fill="#342b24" stroke="#ffca80"/>
+<text x="664.0" y="322" text-anchor="middle" font-size="19" fill="#ffca80" font-weight="700">TTS B</text>
+<text x="664.0" y="346" text-anchor="middle" font-size="16" fill="#b9ccdf" font-weight="400">:8003</text>
+</g>
+<text x="532" y="387" text-anchor="middle" font-size="15" fill="#ffca80" font-weight="700">Exclusive group: tts</text>
+</svg>

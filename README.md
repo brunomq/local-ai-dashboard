@@ -40,19 +40,7 @@ Known limits and reasoning: [`docs/trade-offs.md`](docs/trade-offs.md).
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Browser["Browser — vanilla JS, no build step"]
-        UI["Status cards · filters · toasts"]
-    end
-    UI <-->|"GET /api/status (fallback)"| A["Flask app (threaded)"]
-    UI <-->|"SSE /api/events"| A
-    UI -->|"POST /api/:id/start · /stop"| A
-    A --> M["manager.py"]
-    M -->|"TCP port probe"| SVC["Local AI services<br/>llama :8001 · TTS A :8002 · TTS B :8003"]
-    M -->|"subprocess start / netstat + taskkill"| SVC
-    M -.->|"group guard: same `group` = mutually exclusive"| SVC
-```
+![Browser commands go to Flask. Status streams back over SSE with polling fallback. The manager enforces mutual exclusion for the two TTS services.](docs/architecture/services.svg)
 
 ## Quick start (Windows)
 
