@@ -14,7 +14,13 @@ starts/stops services on demand — with an **exclusive-group guard** that refus
 start a VRAM-hungry service while a sibling is still holding the GPU.
 
 > **Sanitization note:** public copy. Paths in `services.yaml` are illustrative
-> examples (`C:/tools/example-...`); adjust them to your own layout.
+> examples (`C:/tools/example-...`); adjust your own layout.
+
+![Dashboard screenshot](docs/dashboard.png)
+
+*Screenshot from a local run with the example services: `llama` and `tts-a`
+running (green), `tts-b` stopped (red). The two TTS services share a `group:
+"tts"` guard — starting one stops the other.*
 
 ## Features
 
