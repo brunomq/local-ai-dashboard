@@ -4,7 +4,78 @@
   "use strict";
 
   const POLL_SECONDS = Math.max(2, Number(document.body.dataset.poll) || 5);
-  const PENDING_MS = 25000;
+
+  const STATE_LABEL = {
+    ready: "Ready",
+    starting: "Starting",
+    loading: "Loading",
+    stopping: "Stopping",
+    unhealthy: "Unhealthy",
+    failed: "Failed",
+    unknown: "Unknown",
+    stopped: "Stopped",
+  };
+
+  const REASON_TEXT = {
+    ready: "",
+    stopped: "",
+    starting: "starting up…",
+    loading: "loading model…",
+    stopping: "stopping…",
+    external: "running outside the dashboard — view only",
+    "sibling-external": "another group member runs outside the dashboard",
+    "sibling-unknown": "another group member has unknown ownership",
+    "identity-none": "shared endpoint reports no matching model",
+    "identity-ambiguous": "shared endpoint reports ambiguous models",
+    "identity-malformed": "shared endpoint response was malformed",
+    "identity-unavailable": "shared endpoint did not answer /v1/models",
+    "identity-mismatch": "shared endpoint reports another model",
+    "startup-timeout": "startup is taking longer than expected",
+    "process-unverified": "process could not be verified — view only",
+    "ownership-unknown": "ownership could not be verified",
+    "path-missing": "configured folder is missing",
+    "command-missing": "configured command was not found",
+    "group-busy": "group is busy",
+    "endpoint-busy": "endpoint is already in use",
+    "read-only": "example mode is read-only",
+    "spawn-failed": "launch failed",
+    "terminate-failed": "process did not exit",
+    "port-still-open": "endpoint still answers",
+    "check-timeout": "readiness check timed out",
+    "check-failed": "readiness check failed",
+    "not-listening": "process is alive but not listening",
+    "unowned-listener": "listener could not be tied to a managed process",
+    "switch": "switch available — stops the active model first",
+    "busy": "another action is in progress",
+    "configuration-changed": "launch command or cwd changed — restore it or use guarded cleanup",
+    "pending-record-unreadable": "launch state file is unreadable — group held",
+    "state-record-unreadable": "ownership state file is unreadable — view only",
+    "startup-timeout": "startup is taking longer than expected",
+    "launcher-exited-unverified": "launcher exited before its child was verified — group held",
+    "ownership-save-failed": "ownership record could not be saved — group held",
+    "pending-save-failed": "launch record could not be updated — group held",
+    "pending-launch-unverified": "unfinished launch needs operator review",
+    "pending-record-damaged": "launch state file is damaged — group held",
+    "state-record-damaged": "ownership state file is damaged — view only",
+    "state-cleanup-failed": "state cleanup failed — group held",
+    "pending-cleanup-failed": "launch cleanup failed — group held",
+    "launch-record-mismatch": "launch state does not match ownership — group held",
+    "launch-intent-save-failed": "could not save launch intent",
+    "launch-deadline-save-failed": "could not save launch deadline",
+    "spawn-uncertain": "launch outcome is uncertain — group held",
+    "reservation-superseded": "launch was superseded",
+    "sibling-unverified-launch": "another group member has an unverified launch",
+    "script-missing": "configured script was not found",
+  };
+
+  function reasonText(svc) {
+    const reason = String(svc.reason || "");
+    if (!reason) return "";
+    if (REASON_TEXT[reason] !== undefined) return REASON_TEXT[reason];
+    if (reason.startsWith("http-")) return `readiness returned HTTP ${reason.slice(5)}`;
+    if (reason.startsWith("exit-code-")) return `process exited with code ${reason.slice(10)}`;
+    return reason.replace(/[-_]/g, " ");
+  }
 
   /* Generic card glyphs — deliberately NOT per-service: the hash of the
      service id picks one deterministically, so any services.yaml works
@@ -133,6 +204,7 @@
       </div>
       <h2 class="card-name"></h2>
       <p class="group-note" hidden></p>
+      <p class="state-note" hidden></p>
       <p class="endpoint">
         <span class="port"></span>
         <span class="url"></span>
@@ -146,22 +218,31 @@
 
   function updateCard(card, svc) {
     const id = svc.id;
+    const stateName = svc.state || (svc.running ? "ready" : "stopped");
     const running = Boolean(svc.running);
     let pending = state.pending.get(id);
 
     if (pending) {
-      const reached =
-        (pending.action === "start" && running) ||
-        (pending.action === "stop" && !running);
-      if (reached || Date.now() > pending.until) {
+      const settled =
+        (pending.action === "start" &&
+          (stateName === "ready" ||
+            stateName === "failed" ||
+            stateName === "stopped" ||
+            stateName === "unknown" ||
+            svc.reason === "startup-timeout")) ||
+        (pending.action === "stop" &&
+          (stateName === "stopped" || stateName === "failed"));
+      if (settled) {
         state.pending.delete(id);
         pending = null;
       }
     }
 
     card.dataset.running = String(running);
+    card.dataset.state = stateName;
+    card.dataset.ownership = svc.ownership || "unknown";
     card.querySelector(".card-name").textContent = svc.name || id;
-    card.querySelector(".badge-text").textContent = running ? "Running" : "Stopped";
+    card.querySelector(".badge-text").textContent = STATE_LABEL[stateName] || stateName;
 
     const note = card.querySelector(".group-note");
     if (svc.group) {
@@ -171,6 +252,23 @@
     } else {
       note.hidden = true;
       note.textContent = "";
+    }
+
+    const stateNote = card.querySelector(".state-note");
+    const hint = reasonText(svc);
+    const showNote =
+      Boolean(hint) &&
+      (stateName === "ready"
+        ? svc.ownership === "external"
+        : stateName !== "stopped" || !svc.can_start || svc.ownership === "external");
+    if (showNote) {
+      stateNote.hidden = false;
+      stateNote.textContent = hint;
+      stateNote.title = svc.reason || "";
+    } else {
+      stateNote.hidden = true;
+      stateNote.textContent = "";
+      stateNote.title = "";
     }
 
     const port = portOf(svc.web_url);
@@ -190,23 +288,41 @@
       toggle.innerHTML = `<span class="spinner" aria-hidden="true"></span>${
         pending.action === "start" ? "Starting…" : "Stopping…"
       }`;
+      toggle.title = pending.action === "start" ? "Waiting for the service to become ready" : "Waiting for the service to stop";
     } else {
       card.classList.remove("is-busy");
-      toggle.disabled = !state.online;
-      toggle.dataset.act = running ? "stop" : "start";
-      toggle.innerHTML = running
-        ? `${STOP_ICON}<span>Stop</span>`
-        : `${START_ICON}<span>Start</span>`;
-      toggle.title = running ? "Stop this service" : "Start this service";
+      const canStop = Boolean(svc.can_stop) && state.online;
+      const canStart = Boolean(svc.can_start) && state.online;
+      if (canStop) {
+        toggle.disabled = false;
+        toggle.dataset.act = "stop";
+        toggle.innerHTML = `${STOP_ICON}<span>Stop</span>`;
+        toggle.title = "Stop this verified service";
+      } else if (canStart) {
+        toggle.disabled = false;
+        toggle.dataset.act = "start";
+        toggle.innerHTML = `${START_ICON}<span>Start</span>`;
+        toggle.title =
+          svc.reason === "switch"
+            ? "Switch to this model (stops the active group member first)"
+            : "Start this service";
+      } else {
+        toggle.disabled = true;
+        toggle.dataset.act = running ? "stop" : "start";
+        toggle.innerHTML = running
+          ? `${STOP_ICON}<span>Stop</span>`
+          : `${START_ICON}<span>Start</span>`;
+        toggle.title = hint || STATE_LABEL[stateName] || "Unavailable";
+      }
     }
 
     const open = card.querySelector(".btn-open");
     const url = safeUrl(svc.web_url);
-    const canOpen = Boolean(url) && running;
+    const canOpen = Boolean(url) && stateName === "ready";
     open.href = url || "#";
     open.setAttribute("aria-disabled", String(!canOpen));
     open.tabIndex = canOpen ? 0 : -1;
-    open.title = canOpen ? `Open ${svc.name}` : "Start this service first";
+    open.title = canOpen ? `Open ${svc.name}` : "Open becomes available when the service is ready";
   }
 
   function ingest(services) {
@@ -370,6 +486,15 @@
 
   /* ---------- actions ---------------------------------------------------- */
 
+  function clearPending(ids) {
+    ids.forEach((pendingId) => {
+      state.pending.delete(pendingId);
+      const item = state.services.find((svc) => svc.id === pendingId);
+      const el = els.grid.querySelector(selectorFor(pendingId));
+      if (item && el) updateCard(el, item);
+    });
+  }
+
   async function runAction(card, action) {
     const id = card.dataset.id;
     if (state.pending.has(id) || !state.online) return;
@@ -377,6 +502,7 @@
     const svc = state.services.find((item) => item.id === id);
     if (!svc) return;
     const name = svc.name || id;
+    let affected = [id];
 
     // Exclusive group: warn before the guard stops a sibling that is already running.
     if (action === "start" && svc.group) {
@@ -389,9 +515,8 @@
           `${name} needs the GPU to itself.\n\nStarting it will stop: ${names}.\n\nContinue?`
         );
         if (!go) return;
-        conflicts.forEach((item) =>
-          state.pending.set(item.id, { action: "stop", until: Date.now() + PENDING_MS })
-        );
+        affected = [id, ...conflicts.map((item) => item.id)];
+        conflicts.forEach((item) => state.pending.set(item.id, { action: "stop" }));
         conflicts.forEach((item) => {
           const sibCard = els.grid.querySelector(selectorFor(item.id));
           if (sibCard) updateCard(sibCard, item);
@@ -399,7 +524,7 @@
       }
     }
 
-    state.pending.set(id, { action, until: Date.now() + PENDING_MS });
+    state.pending.set(id, { action });
     updateCard(card, svc);
 
     try {
@@ -416,14 +541,15 @@
       }
 
       if (!res.ok || data.ok === false) {
-        state.pending.delete(id);
-        updateCard(card, svc);
+        // Clear pending indicators for every card affected by this action.
+        clearPending(affected);
         const message =
           data.msg ||
           (res.status === 404
             ? "Unknown service."
             : `Request failed (HTTP ${res.status}).`);
         showToast("error", name, message);
+        window.setTimeout(load, 600);
         return;
       }
 
@@ -437,8 +563,7 @@
       window.setTimeout(load, 2800);
       window.setTimeout(load, 6000);
     } catch {
-      state.pending.delete(id);
-      updateCard(card, svc);
+      clearPending(affected);
       showToast("error", name, "Could not reach the dashboard.");
     }
   }
@@ -486,7 +611,7 @@
       const data = await res.json();
       if (!Array.isArray(data.services)) throw new Error("Malformed response");
 
-      applyStatus(data.services);
+      applyStatus(data.services, data.check_time);
     } catch {
       setOnline(false);
     } finally {
@@ -501,45 +626,93 @@
 
   /* ---------- live updates: SSE stream with polling fallback ------------- */
 
-  function applyStatus(services) {
+  function applyStatus(services, checkTime) {
     const wasOffline = !state.online;
     setOnline(true);
     announceChanges(services);
     ingest(services);
 
-    state.lastChecked = Date.now();
+    state.lastChecked =
+      typeof checkTime === "number" && checkTime > 0 ? checkTime * 1000 : Date.now();
     updateLive();
     updateSummary();
 
     if (wasOffline) showToast("ok", "Dashboard", "back online.");
   }
 
+  let source = null;
+  let reconnectTimer = 0;
+  let reconnectDelay = 2000;
+  let lastStreamActivity = 0;
+
+  function scheduleReconnect() {
+    if (reconnectTimer) return;
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = 0;
+      connectStream();
+    }, reconnectDelay);
+    reconnectDelay = Math.min(30000, Math.round(reconnectDelay * 1.6));
+  }
+
   function connectStream() {
     // No EventSource (very old browser)? Interval polling below covers it.
     if (!("EventSource" in window)) return;
-    let source;
+    if (source) {
+      try {
+        source.close();
+      } catch {
+        /* ignore */
+      }
+      source = null;
+    }
     try {
       source = new EventSource("/api/events");
     } catch {
+      source = null;
+      streamLive = false;
+      scheduleReconnect();
       return;
     }
     source.onopen = () => {
       streamLive = true;
+      reconnectDelay = 2000;
+      lastStreamActivity = Date.now();
     };
     source.onmessage = (event) => {
+      lastStreamActivity = Date.now();
       try {
         const data = JSON.parse(event.data);
         if (!Array.isArray(data.services)) throw new Error("Malformed event");
-        applyStatus(data.services);
+        applyStatus(data.services, data.check_time);
       } catch {
         /* ignore malformed frames — polling covers any gaps */
       }
     };
+    source.addEventListener("heartbeat", (event) => {
+      lastStreamActivity = Date.now();
+      try {
+        const data = JSON.parse(event.data);
+        if (typeof data.check_time === "number" && data.check_time > 0) {
+          state.lastChecked = data.check_time * 1000;
+          updateLive();
+        }
+      } catch {
+        /* ignore malformed heartbeat */
+      }
+    });
     source.onerror = () => {
-      source.close();
+      if (source) {
+        try {
+          source.close();
+        } catch {
+          /* ignore */
+        }
+      }
+      source = null;
       streamLive = false;
-      setOnline(false);
+      // Fall back to polling immediately and retry SSE with backoff.
       load();
+      scheduleReconnect();
     };
   }
 
@@ -646,8 +819,28 @@
   connectStream();
   window.setInterval(() => {
     // Fallback only: while the SSE stream is live, updates arrive push-style
-    // and polling stays quiet.
+    // and polling stays quiet. One interval only — reconnects never add more.
     if (!document.hidden && !streamLive) load();
   }, POLL_SECONDS * 1000);
-  window.setInterval(updateLive, 1000);
+  window.setInterval(() => {
+    // Stale SSE watchdog: if no frame/heartbeat arrives, drop the stream,
+    // resume polling immediately and let the backoff reconnect retry.
+    if (
+      streamLive &&
+      source &&
+      lastStreamActivity &&
+      Date.now() - lastStreamActivity > Math.max(POLL_SECONDS * 3000, 15000)
+    ) {
+      try {
+        source.close();
+      } catch {
+        /* ignore */
+      }
+      source = null;
+      streamLive = false;
+      load();
+      scheduleReconnect();
+    }
+    updateLive();
+  }, 1000);
 })();

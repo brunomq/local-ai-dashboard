@@ -6,6 +6,17 @@ __pycache__/
 # Runtime artifacts
 logs/
 .pids/
+state/
 
-# Local overrides
-services.local.yaml
+# Private configuration (never commit)
+/services.yaml
+/services.local.yaml
+/services.*.local.yaml
+/.env
+/_private_work/
+
+# Local backup files
+*.bak
+*.backup
+*.orig
+*.save

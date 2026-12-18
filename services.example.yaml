@@ -1,7 +1,8 @@
-# Local AI Dashboard — edit paths/ports here, never in app.py
+# Local AI Dashboard — EXAMPLE configuration (sanitized, synthetic paths).
+# Copy to services.local.yaml and edit paths/ports for your host; app.py never hard-codes paths.
 # `group: "tts"` = exclusive group: starting one member stops the others (VRAM guard).
 # Paths below are EXAMPLES for a Windows host — replace them with your own layout.
-# (This dashboard is Windows-only: it uses `netstat`/`taskkill`. See README.)
+# Verified process ownership uses psutil on Windows; see README and docs/trade-offs.md.
 dashboard:
   host: "127.0.0.1"
   port: 8888
