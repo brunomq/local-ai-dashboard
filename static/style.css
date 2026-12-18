@@ -385,6 +385,14 @@ svg { display: block; }
 
 .card[data-running="true"] { --state-color: var(--green); }
 .card[data-running="false"] { --state-color: var(--red); }
+.card[data-state="ready"] { --state-color: var(--green); }
+.card[data-state="starting"],
+.card[data-state="loading"],
+.card[data-state="stopping"] { --state-color: var(--accent); }
+.card[data-state="unhealthy"],
+.card[data-state="unknown"] { --state-color: var(--amber); }
+.card[data-state="failed"],
+.card[data-state="stopped"] { --state-color: var(--red); }
 
 .card:hover {
   border-color: #424a53;
@@ -437,6 +445,19 @@ svg { display: block; }
   background: rgba(248, 81, 73, 0.08);
   border-color: rgba(248, 81, 73, 0.22);
 }
+.card[data-state="starting"] .badge,
+.card[data-state="loading"] .badge,
+.card[data-state="stopping"] .badge {
+  color: var(--accent);
+  background: rgba(88, 166, 255, 0.1);
+  border-color: rgba(88, 166, 255, 0.25);
+}
+.card[data-state="unhealthy"] .badge,
+.card[data-state="unknown"] .badge {
+  color: var(--amber);
+  background: rgba(210, 153, 34, 0.1);
+  border-color: rgba(210, 153, 34, 0.3);
+}
 
 .badge-dot {
   width: 6px;
@@ -483,6 +504,20 @@ svg { display: block; }
 }
 .group-note[hidden] { display: none; }
 
+/* Server state / ownership reason line (safe short reason only). */
+.state-note {
+  margin: -0.3rem 0 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.state-note[hidden] { display: none; }
+.card[data-state="failed"] .state-note,
+.card[data-state="unhealthy"] .state-note { color: var(--amber); }
+.card[data-state="unknown"] .state-note { color: var(--amber); }
+
 .port {
   flex: none;
   padding: 0.1rem 0.4rem;
@@ -522,7 +557,7 @@ svg { display: block; }
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .btn svg { width: 13px; height: 13px; }
-.btn[disabled] { cursor: wait; opacity: 0.7; }
+.btn[disabled] { cursor: not-allowed; opacity: 0.55; }
 
 .btn-toggle { flex: 1 1 auto; }
 .btn-toggle[data-act="start"] {
